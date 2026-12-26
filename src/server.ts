@@ -46,7 +46,7 @@ function clientKey(request: IncomingMessage): string {
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers["content-type"] ?? "";
-  if (!/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
     throw Object.assign(new Error("Content-Type must be application/json"), { statusCode: 415 });
   }
 
@@ -224,10 +224,10 @@ async function start(): Promise<void> {
   const shutdown = (signal: NodeJS.Signals): void => {
     if (shuttingDown) return;
     shuttingDown = true;
-    process.stdout.write(`Received ${signal}; shutting down HTTP server.\\n`);
+    process.stdout.write(`Received ${signal}; shutting down HTTP server.\n`);
     server.close((error) => {
       if (error) {
-        process.stderr.write(`Graceful shutdown failed: ${redactSecrets(error.message)}\\n`);
+        process.stderr.write(`Graceful shutdown failed: ${redactSecrets(error.message)}\n`);
         process.exitCode = 1;
       }
     });
@@ -238,7 +238,7 @@ async function start(): Promise<void> {
   process.once("SIGTERM", shutdown);
 
   server.listen(config.apiPort, config.apiHost, () => {
-    process.stdout.write(`API listening on http://${config.apiHost}:${config.apiPort}\\n`);
+    process.stdout.write(`API listening on http://${config.apiHost}:${config.apiPort}\n`);
   });
 }
 
@@ -246,7 +246,7 @@ const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "
 if (entry === import.meta.url) {
   start().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "Unknown startup error";
-    process.stderr.write(`API startup failed: ${redactSecrets(message)}\\n`);
+    process.stderr.write(`API startup failed: ${redactSecrets(message)}\n`);
     process.exitCode = 1;
   });
 }
