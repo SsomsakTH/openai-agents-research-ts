@@ -62,8 +62,9 @@ Successful response:
 | 415 | Content-Type is not `application/json` |
 | 429 | More than 30 agent requests per client address in the current 60-second window |
 | 500 | Internal error; implementation details are not returned |
+| 503 | In-memory rate-limit capacity is exhausted after expired entries are pruned |
 
-For 429 responses, use the `Retry-After` header. The current rate limiter is in-memory and per process; it is not suitable as the only control for a multi-instance public deployment.
+For 429 responses, use the `Retry-After` header. The current rate limiter is in-memory and per process; its entry table is capped at 10,000 client addresses. Expired entries are pruned before insertion. If capacity remains exhausted, the API returns 503. This is not suitable as the only control for a multi-instance public deployment.
 
 ## Cost and capability notes
 
