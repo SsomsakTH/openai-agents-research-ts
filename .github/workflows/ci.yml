@@ -38,5 +38,8 @@ jobs:
       - name: Type check and tests
         run: npm run check
 
+      - name: Build production output
+        run: npm run build
+
       - name: Dependency security audit
         run: npm audit --audit-level=high
