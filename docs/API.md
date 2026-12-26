@@ -37,7 +37,7 @@ curl --fail-with-body http://127.0.0.1:3000/v1/agent/run \
   -d '{"input":"Compare REST and RPC API design for a TypeScript service."}'
 ```
 
-The request body must be a JSON object containing exactly one field, `input`. The trimmed input must contain 8–4,000 characters. The body limit is 16 KiB.
+The request body must be a JSON object containing `input` and an optional `response_format` field. The trimmed input must contain 8–4,000 characters. The body limit is 16 KiB. `response_format` accepts `text` (the default) or `structured`.
 
 Successful response:
 
@@ -49,6 +49,25 @@ Successful response:
   "created_at": "2026-12-26T10:00:00.000Z"
 }
 ```
+
+Structured response example (use `"response_format":"structured"`):
+
+```json
+{
+  "id": "3b12f1df-5232-4804-897e-917bf397618a",
+  "object": "agent.run.structured",
+  "output": {
+    "summary": "A typed API makes request and response contracts explicit.",
+    "keyPoints": ["Validate inputs at the API boundary."],
+    "assumptions": ["The service is implemented in TypeScript."],
+    "openQuestions": ["Which identity provider will be used?"],
+    "sources": []
+  },
+  "created_at": "2026-12-26T10:00:00.000Z"
+}
+```
+
+Structured output is validated against a strict Zod schema in the application. It contains `summary`, `keyPoints`, `assumptions`, `openQuestions`, and `sources`. Sources must be verifiable URLs; the agent is instructed not to invent citations. If no sources were used, `sources` is an empty array.
 
 ## Status codes
 
