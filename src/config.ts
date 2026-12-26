@@ -14,6 +14,11 @@ export type AppConfig = {
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  // Give a stable, non-sensitive error when the required secret is absent.
+  if (typeof env.OPENAI_API_KEY !== "string" || env.OPENAI_API_KEY.length === 0) {
+    throw new Error("Invalid environment configuration: OPENAI_API_KEY is required");
+  }
+
   const parsed = EnvironmentSchema.safeParse(env);
   if (!parsed.success) {
     const messages = parsed.error.issues.map((issue) => issue.message).join("; ");
