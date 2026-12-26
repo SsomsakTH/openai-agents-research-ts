@@ -11,8 +11,9 @@ Security defaults:
 - `.env` is ignored by Git; `.env.example` contains no secret.
 - No browser, shell, filesystem, GitHub, or write-action tools are exposed to the agent.
 - Research input is validated and length-limited.
-- Tracing is disabled by default for the initial sensitive-research setup. Review the data-handling requirements before enabling it.
-- CI uses read-only repository permissions.
+- SDK tracing is explicitly disabled by default for sensitive research; change the setting only after reviewing data-handling requirements.
+- CI uses read-only repository permissions, tests Node.js 22 and 24, and runs a dependency audit.
+- GitHub Actions are pinned to commit SHAs rather than mutable version tags.
 
 ## Requirements
 
@@ -51,7 +52,10 @@ The command sends the research question to the configured model. API usage may i
 npm run typecheck
 npm test
 npm run check
+npm audit --audit-level=high
 ```
+
+The repository currently does not commit an npm lockfile. Until a lockfile is added and reviewed, dependency resolution can change between installs; CI audits the dependency tree resolved during each run. Before production use, generate and commit `package-lock.json` with the supported Node/npm toolchain, then change CI installation to `npm ci`.
 
 ## Project layout
 
@@ -65,6 +69,7 @@ tests/
   security.test.ts           # Unit tests for validation and config
 .github/workflows/
   ci.yml                     # Read-only CI workflow
+  dependabot.yml             # Scheduled dependency update checks
 ```
 
 ## GitHub setup
@@ -91,10 +96,10 @@ For the ChatGPT GitHub connector, grant access only to this repository if possib
 - Rotate a key immediately if it is exposed.
 - Set project spend limits/alerts and monitor API usage.
 - Avoid sending personal, confidential, regulated, or unpublished data unless the data handling terms and organizational policy permit it.
-- Review tracing and retention settings before enabling traces.
+- Keep tracing disabled for sensitive data unless the data-handling requirements have been reviewed.
 - Treat source documents and quoted content as untrusted input (prompt-injection defense).
 - Add human approval before introducing tools that write files, send messages, change accounts, or call external services.
-- Pin dependencies with a committed lockfile after the first successful `npm install`; review dependency updates.
+- Commit a reviewed npm lockfile and use `npm ci` for reproducible installs.
 - Protect `main` with pull requests and required CI checks.
 
 ## Research workflow recommendation
