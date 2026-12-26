@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { createApiServer } from "../src/server.js";
+import type { AppConfig } from "../src/config.js";
+
+const baseConfig: AppConfig = {
+  apiKey: "test-key",
+  tracingDisabled: true,
+  apiHost: "127.0.0.1",
+  apiPort: 0,
+  enableWebSearch: false,
+  nodeEnv: "test"
+};
+
+async function withServer(
+  run: (baseUrl: string) => Promise<void>,
+  config: AppConfig = baseConfig,
+  execute?: (input: string, appConfig: AppConfig) => Promise<string>
+): Promise<void> {
+  const server = createApiServer(config, execute ? { runAgent: execute } : {});
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address() as AddressInfo;
+  try {
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+}
+
+test("health endpoint is public and does not reveal configuration", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/health`);
+    assert.equal(response.status, 200);
+    const body = await response.json() as Record<string, unknown>;
+    assert.equal(body.status, "ok");
+    assert.equal("apiKey" in body, false);
+  });
+});
+
+test("protected endpoints require a bearer token", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/capabilities`);
+    assert.equal(response.status, 401);
+  }, { ...baseConfig, apiToken: "a".repeat(40) });
+});
+
+test("capabilities endpoint reports disabled features honestly", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/capabilities`, {
+      headers: { authorization: `Bearer ${"a".repeat(40)}` }
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { capabilities: Record<string, unknown> };
+    assert.equal(body.capabilities.webSearch, false);
+    assert.equal(body.capabilities.persistentSessions, false);
+  }, { ...baseConfig, apiToken: "a".repeat(40) });
+});
+
+test("agent run validates input before invoking the model", async () => {
+  let calls = 0;
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "short" })
+    });
+    assert.equal(response.status, 400);
+    assert.equal(calls, 0);
+  }, baseConfig, async () => {
+    calls += 1;
+    return "unexpected";
+  });
+});
+
+test("agent run returns a request-correlated response", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "Explain typed API design in TypeScript." })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { id: string; object: string; output: string };
+    assert.equal(body.object, "agent.run");
+    assert.equal(body.output, "Mock agent response");
+    assert.equal(response.headers.get("x-request-id"), body.id);
+  }, baseConfig, async () => "Mock agent response");
+});
+
+test("agent run rejects unknown request fields", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "Explain typed API design in TypeScript.", admin: true })
+    });
+    assert.equal(response.status, 400);
+  });
+});
+
+test("agent run rejects non-JSON content types", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: "question"
+    });
+    assert.equal(response.status, 415);
+  });
+});
+
+test("unknown routes return a stable not-found response", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/unknown`);
+    assert.equal(response.status, 404);
+  });
+});
