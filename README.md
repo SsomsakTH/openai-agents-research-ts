@@ -1,131 +1,145 @@
-# OpenAI Agents SDK — TypeScript Research Starter
+# OpenAI Developer Platform — TypeScript Foundation
 
-A security-conscious command-line research assistant built with the official OpenAI Agents SDK for TypeScript.
+A modular TypeScript platform starter built on the official OpenAI Agents SDK. It currently provides a CLI research assistant and a small authenticated HTTP API. It is a foundation for a larger developer platform, not a hosted production service.
 
-## Current capabilities and boundaries
+## Implemented capabilities
 
-- Accepts one research question from the command line and returns a model-generated response.
-- Helps structure research, compare hypotheses, and analyze material supplied in the prompt.
-- Does **not** browse the web, retrieve external documents, or independently verify citations.
-- Does not expose shell, filesystem, browser, GitHub, or write-action tools to the agent.
-- Treats quoted and user-supplied source material as untrusted input.
-- Requires an OpenAI Platform API key at runtime. API usage may incur charges.
+- TypeScript CLI research assistant using the OpenAI Agents SDK.
+- HTTP API with health, capability discovery, and agent-run endpoints.
+- Optional hosted web search using the Agents SDK `webSearchTool`; disabled by default.
+- Input schema validation, bounded JSON request bodies, request IDs, basic per-process rate limiting, and generic internal errors.
+- Bearer-token protection for API routes when configured.
+- Production and public-interface binding require an application token.
+- Tracing disabled by default; no persistent session storage or external write tools.
+- Node.js 22 and 24 CI, lockfile-based installation, and dependency audit.
 
-## Security defaults
+## Architecture
 
-- The API key is read only from the server-side `OPENAI_API_KEY` environment variable.
-- Local `.env` files are ignored by Git; `.env.example` contains placeholders only.
-- Research questions are trimmed and limited to 8–4,000 characters.
-- Agent tracing is disabled by default through `OPENAI_AGENTS_DISABLE_TRACING=1`.
-- CLI error output applies secret redaction and is written to stderr.
-- CI uses read-only repository permissions, tests Node.js 22 and 24, installs from the lockfile with `npm ci`, and runs an npm audit.
-- GitHub Actions are pinned to full commit SHAs.
+```text
+src/
+  agents/research-agent.ts  # Agent definition, optional web search, runner
+  security/input.ts         # Input validation and secret redaction
+  config.ts                 # Environment and deployment security validation
+  index.ts                  # CLI entry point
+  server.ts                 # HTTP API boundary and request controls
+tests/
+  api.test.ts
+  security.test.ts
+```
 
-## Requirements
+The HTTP server uses Node.js built-in modules, so the API layer adds no web framework dependency.
 
-- Node.js 22 or later (Node.js 24 is also tested in CI).
-- npm.
-- An OpenAI API key from the intended OpenAI Platform project.
+## Requirements and installation
 
-## Install
-
-Clone the repository, then install the exact dependency versions recorded in the lockfile:
+- Node.js 22+
+- npm
+- An OpenAI Platform API key for live agent runs
 
 ```bash
 git clone https://github.com/SsomsakTH/openai-agents-research-ts.git
 cd openai-agents-research-ts
 npm ci
-```
-
-Create a local environment file:
-
-```bash
 cp .env.example .env
 ```
 
-On PowerShell:
+Set `OPENAI_API_KEY` in the local `.env` file. Do not commit it, paste it into chat, or expose it in browser/mobile client code. API usage is billed separately from a ChatGPT subscription.
 
-```powershell
-Copy-Item .env.example .env
-```
-
-Edit `.env` locally and set `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL` to a model enabled for your OpenAI project. Never commit `.env`, paste a key into chat, or put a key in frontend code.
-
-## Run
-
-Show command help:
+## Run the CLI
 
 ```bash
 npm run dev -- --help
+npm run dev -- "Explain API versioning strategies for TypeScript services."
 ```
 
-Ask a research question:
+## Run the HTTP API locally
+
+Keep the default loopback host for local development:
 
 ```bash
-npm run dev -- "Compare two approaches to evaluating retrieval-augmented generation."
+npm run dev:api
 ```
 
-The command sends the question to the configured model. It requires a valid API key and may incur API charges.
+The API listens on `http://127.0.0.1:3000`.
 
-## Configuration
+### Endpoints
 
-| Variable | Required | Default | Purpose |
+| Method | Path | Authentication | Purpose |
 | --- | --- | --- | --- |
-| `OPENAI_API_KEY` | Yes | — | OpenAI Platform API key; keep it secret |
-| `OPENAI_MODEL` | No | SDK default | Model enabled for your project |
-| `OPENAI_AGENTS_DISABLE_TRACING` | No | `1` | `1` disables tracing; `0` enables it |
+| GET | `/health` | Public | Liveness check; no secrets/config exposed |
+| GET | `/v1/capabilities` | Bearer token when configured | Reports enabled platform capabilities |
+| POST | `/v1/agent/run` | Bearer token when configured | Runs the configured research agent |
 
-Tracing should remain disabled when handling sensitive research unless the applicable data-handling requirements have been reviewed.
-
-## Validate
+Example:
 
 ```bash
-npm run typecheck
-npm test
+curl http://127.0.0.1:3000/health
+
+curl http://127.0.0.1:3000/v1/agent/run \
+  -H "content-type: application/json" \
+  -d '{"input":"Explain typed API design in TypeScript."}'
+```
+
+When `APP_API_TOKEN` is configured, protected endpoints require:
+
+```http
+Authorization: Bearer YOUR_APP_API_TOKEN
+```
+
+The API accepts only a JSON object with an `input` string (8–4,000 characters). Request bodies are capped at 16 KiB. A basic per-process limit of 30 agent requests per client address per minute is applied. Reverse-proxy deployments must define their trusted proxy/network boundary before using forwarded client-IP headers; this starter deliberately does not trust `X-Forwarded-For`.
+
+## Hosted web search
+
+The official Agents SDK provides a hosted `webSearchTool`. Enable it explicitly:
+
+```dotenv
+ENABLE_WEB_SEARCH=1
+```
+
+This can incur additional API usage. The server-side configuration controls whether the tool is available; API callers cannot turn it on per request. When enabled, the agent should use web search for current claims and cite returned sources. See the [official Agents SDK tools guide](https://openai.github.io/openai-agents-js/guides/tools/).
+
+## Environment
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Yes | — | Server-side OpenAI Platform key |
+| `OPENAI_MODEL` | No | SDK default | Model enabled for the project |
+| `OPENAI_AGENTS_DISABLE_TRACING` | No | `1` | Tracing off by default |
+| `API_HOST` | No | `127.0.0.1` | Public binding requires app token |
+| `API_PORT` | No | `3000` | TCP port |
+| `APP_API_TOKEN` | For production/public binding | — | At least 32 characters |
+| `ENABLE_WEB_SEARCH` | No | `0` | Explicitly opt in to hosted search usage |
+| `NODE_ENV` | No | `development` | Production requires app token |
+
+Generate an app token locally with a secure random generator. Never reuse the OpenAI API key as the app token.
+
+## Validate and build
+
+```bash
+npm ci
 npm run check
+npm run build
 npm audit --audit-level=high
 ```
 
-CI runs `npm ci` and `npm run check` on Node.js 22 and 24, followed by `npm audit --audit-level=high`.
+## Current limitations — not production-complete yet
 
-## Project layout
+- No persistent conversation/session database; capability endpoint reports this honestly.
+- Rate limiting is in-memory and per process; use a shared store and edge-level controls for multi-instance deployments.
+- No user identity, tenant isolation, billing metering, quotas, API key management UI, or admin console.
+- No streaming, background jobs, file upload pipeline, vector-store lifecycle management, MCP registry, realtime voice, or deployment automation yet.
+- No tools that write to GitHub, files, accounts, or external services.
+- Web search is optional and disabled by default.
+- No live API integration test runs in CI, so CI does not incur OpenAI usage.
 
-```text
-src/
-  agents/research-agent.ts  # Agent instructions and SDK execution
-  security/input.ts         # Input validation and secret redaction
-  config.ts                 # Environment validation
-  index.ts                  # CLI entry point
-tests/
-  security.test.ts           # Input, configuration, and redaction tests
-.github/
-  workflows/ci.yml           # Read-only CI workflow
-  dependabot.yml             # Dependency update checks
-SECURITY.md                  # Vulnerability reporting policy
-CONTRIBUTING.md              # Contribution and validation guidance
-```
+Do not expose this service to the public internet until a production identity provider, durable rate limits, TLS/reverse proxy, monitoring, abuse controls, and operational policies are configured.
 
-## Security checklist before real research data
+## Security
 
-- Use a dedicated OpenAI Platform project and a project-scoped API key.
-- Store production secrets in a secret manager, not in source control or frontend code.
-- Rotate a key immediately if it is exposed, and review project usage.
-- Configure project spend limits/alerts and monitor API usage.
-- Do not submit personal, confidential, regulated, or unpublished data unless applicable terms and organizational policy permit it.
-- Keep tracing disabled for sensitive data unless data-handling requirements have been reviewed.
-- Treat source documents and quoted content as untrusted input (prompt-injection defense).
-- Require human approval before introducing tools that write files, send messages, change accounts, or call external services.
-- Protect `main` with pull requests and required CI checks.
+- Keep OpenAI API keys server-side.
+- Use a separate app bearer token for this API.
+- Keep tracing disabled when processing sensitive data unless data-handling requirements have been reviewed.
+- Treat web pages, retrieved files, and user-provided material as untrusted content.
+- Never add shell, computer-use, MCP, or external write tools without explicit scope, authorization, sandboxing, and human approval design.
+- Rotate exposed credentials immediately and review usage.
 
-## Suggested research workflow
-
-1. Define a narrow research question.
-2. Record scope, assumptions, and inclusion/exclusion criteria.
-3. Supply source excerpts or references.
-4. Ask the agent to separate evidence, interpretation, and uncertainty.
-5. Verify important claims against primary sources independently.
-6. Save a human-reviewed research note with source metadata.
-
-## License
-
-No license is currently declared. Add an appropriate license before redistributing or making this repository public.
+See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
