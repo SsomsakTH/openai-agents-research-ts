@@ -87,6 +87,10 @@ Authorization: Bearer YOUR_APP_API_TOKEN
 
 The API accepts only a JSON object with an `input` string (8–4,000 characters). Request bodies are capped at 16 KiB. A basic per-process limit of 30 agent requests per client address per minute is applied. Reverse-proxy deployments must define their trusted proxy/network boundary before using forwarded client-IP headers; this starter deliberately does not trust `X-Forwarded-For`.
 
+## API contract and reference
+
+The machine-readable API contract is [OpenAPI 3.1](openapi.yaml). The [HTTP API guide](docs/API.md) documents authentication behavior, request limits, response codes, examples, and current capability boundaries.
+
 ## Hosted web search
 
 The official Agents SDK provides a hosted `webSearchTool`. Enable it explicitly:
