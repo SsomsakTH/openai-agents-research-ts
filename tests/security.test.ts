@@ -24,14 +24,27 @@ test("redacts API-key-shaped values", () => {
 });
 
 test("requires an API key without printing its value", () => {
+  assert.throws(() => loadConfig({}), /OPENAI_API_KEY is required/);
+});
+
+test("rejects a whitespace-only API key", () => {
+  assert.throws(() => loadConfig({ OPENAI_API_KEY: "   " }), /OPENAI_API_KEY is required/);
+});
+
+test("rejects unsupported tracing configuration", () => {
   assert.throws(
-    () => loadConfig({}),
-    /OPENAI_API_KEY is required/
+    () => loadConfig({ OPENAI_API_KEY: "test-key", OPENAI_AGENTS_DISABLE_TRACING: "true" }),
+    /Invalid environment configuration/
   );
 });
 
 test("loads a valid environment and defaults tracing to disabled", () => {
   const config = loadConfig({ OPENAI_API_KEY: "test-key" });
   assert.equal(config.tracingDisabled, true);
+  assert.equal(config.apiKey, "test-key");
+});
+
+test("normalizes surrounding whitespace from a valid API key", () => {
+  const config = loadConfig({ OPENAI_API_KEY: "  test-key  " });
   assert.equal(config.apiKey, "test-key");
 });
