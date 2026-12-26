@@ -3,9 +3,9 @@ import { z } from "zod";
 
 const EnvironmentSchema = z.object({
   OPENAI_API_KEY: z.string().trim().min(1, "OPENAI_API_KEY is required"),
-  OPENAI_MODEL: z.string().trim().min(1).optional(),
+  OPENAI_MODEL: z.preprocess((value) => value === "" ? undefined : value, z.string().trim().min(1).optional()),
   OPENAI_AGENTS_DISABLE_TRACING: z.enum(["0", "1"]).default("1"),
-  APP_API_TOKEN: z.string().trim().min(32).optional(),
+  APP_API_TOKEN: z.preprocess((value) => value === "" ? undefined : value, z.string().trim().min(32).optional()),
   API_HOST: z.string().trim().min(1).default("127.0.0.1"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   ENABLE_WEB_SEARCH: z.enum(["0", "1"]).default("0"),
