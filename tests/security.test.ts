@@ -7,9 +7,9 @@ test("rejects an empty or too-short research question", () => {
   assert.throws(() => validateResearchQuestion("short"));
 });
 
-test("accepts a valid research question", () => {
+test("accepts a valid research question and trims surrounding whitespace", () => {
   assert.equal(
-    validateResearchQuestion("Compare retrieval-augmented generation approaches."),
+    validateResearchQuestion("  Compare retrieval-augmented generation approaches.  "),
     "Compare retrieval-augmented generation approaches."
   );
 });
@@ -21,6 +21,24 @@ test("rejects questions over the configured size limit", () => {
 test("redacts API-key-shaped values", () => {
   const output = redactSecrets("token sk-abcdefghijklmnopqrstu");
   assert.equal(output, "token [REDACTED_API_KEY]");
+});
+
+test("redacts API keys in environment-style and JSON-style diagnostics", () => {
+  assert.equal(
+    redactSecrets("OPENAI_API_KEY=top-secret-value"),
+    "OPENAI_API_KEY=[REDACTED]"
+  );
+  assert.equal(
+    redactSecrets('{"OPENAI_API_KEY":"top-secret-value"}'),
+    '{"OPENAI_API_KEY":"[REDACTED]"}'
+  );
+});
+
+test("redacts bearer authorization tokens", () => {
+  assert.equal(
+    redactSecrets("Authorization: Bearer abc.def.ghi"),
+    "Authorization: Bearer [REDACTED]"
+  );
 });
 
 test("requires an API key without printing its value", () => {
@@ -42,6 +60,14 @@ test("loads a valid environment and defaults tracing to disabled", () => {
   const config = loadConfig({ OPENAI_API_KEY: "test-key" });
   assert.equal(config.tracingDisabled, true);
   assert.equal(config.apiKey, "test-key");
+});
+
+test("can explicitly enable tracing for reviewed environments", () => {
+  const config = loadConfig({
+    OPENAI_API_KEY: "test-key",
+    OPENAI_AGENTS_DISABLE_TRACING: "0"
+  });
+  assert.equal(config.tracingDisabled, false);
 });
 
 test("normalizes surrounding whitespace from a valid API key", () => {

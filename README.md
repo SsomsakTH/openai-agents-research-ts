@@ -1,50 +1,81 @@
 # OpenAI Agents SDK — TypeScript Research Starter
 
-A small, security-conscious research starter built with the official OpenAI Agents SDK for TypeScript.
+A security-conscious command-line research assistant built with the official OpenAI Agents SDK for TypeScript.
 
-## Scope
+## Current capabilities and boundaries
 
-This is a **research assistant scaffold**, not a web-search engine or autonomous browsing agent. It can help analyze a research question and reason over material supplied in the prompt. It does not claim to retrieve or verify external sources.
+- Accepts one research question from the command line and returns a model-generated response.
+- Helps structure research, compare hypotheses, and analyze material supplied in the prompt.
+- Does **not** browse the web, retrieve external documents, or independently verify citations.
+- Does not expose shell, filesystem, browser, GitHub, or write-action tools to the agent.
+- Treats quoted and user-supplied source material as untrusted input.
+- Requires an OpenAI Platform API key at runtime. API usage may incur charges.
 
-Security defaults:
-- API key is read from `OPENAI_API_KEY` in the server-side environment.
-- `.env` is ignored by Git; `.env.example` contains no secret.
-- No browser, shell, filesystem, GitHub, or write-action tools are exposed to the agent.
-- Research input is validated and length-limited.
-- SDK tracing is explicitly disabled by default for sensitive research; change the setting only after reviewing data-handling requirements.
-- CI uses read-only repository permissions, tests Node.js 22 and 24, and runs a dependency audit.
-- GitHub Actions are pinned to commit SHAs rather than mutable version tags.
+## Security defaults
+
+- The API key is read only from the server-side `OPENAI_API_KEY` environment variable.
+- Local `.env` files are ignored by Git; `.env.example` contains placeholders only.
+- Research questions are trimmed and limited to 8–4,000 characters.
+- Agent tracing is disabled by default through `OPENAI_AGENTS_DISABLE_TRACING=1`.
+- CLI error output applies secret redaction and is written to stderr.
+- CI uses read-only repository permissions, tests Node.js 22 and 24, installs from the lockfile with `npm ci`, and runs an npm audit.
+- GitHub Actions are pinned to full commit SHAs.
 
 ## Requirements
 
-- Node.js 22 or later (Node.js 24 LTS is a suitable baseline).
+- Node.js 22 or later (Node.js 24 is also tested in CI).
 - npm.
-- An OpenAI API key created in the intended OpenAI Platform project.
+- An OpenAI API key from the intended OpenAI Platform project.
 
 ## Install
 
+Clone the repository, then install the exact dependency versions recorded in the lockfile:
+
 ```bash
-npm install
+git clone https://github.com/SsomsakTH/openai-agents-research-ts.git
+cd openai-agents-research-ts
+npm ci
+```
+
+Create a local environment file:
+
+```bash
 cp .env.example .env
 ```
 
-Edit `.env` locally and set `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL` to a model enabled for your OpenAI project.
-
-PowerShell alternative:
+On PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Do not commit `.env`, paste the key into chat, or put it in frontend code.
+Edit `.env` locally and set `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL` to a model enabled for your OpenAI project. Never commit `.env`, paste a key into chat, or put a key in frontend code.
 
 ## Run
+
+Show command help:
+
+```bash
+npm run dev -- --help
+```
+
+Ask a research question:
 
 ```bash
 npm run dev -- "Compare two approaches to evaluating retrieval-augmented generation."
 ```
 
-The command sends the research question to the configured model. API usage may incur charges.
+The command sends the question to the configured model. It requires a valid API key and may incur API charges.
+
+## Configuration
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Yes | — | OpenAI Platform API key; keep it secret |
+| `OPENAI_MODEL` | No | SDK default | Model enabled for your project |
+| `OPENAI_AGENTS_DISABLE_TRACING` | No | `1` | `1` disables tracing; `0` enables it |
+
+Tracing should remain disabled when handling sensitive research unless the applicable data-handling requirements have been reviewed.
 
 ## Validate
 
@@ -55,54 +86,38 @@ npm run check
 npm audit --audit-level=high
 ```
 
-The repository currently does not commit an npm lockfile. Until a lockfile is added and reviewed, dependency resolution can change between installs; CI audits the dependency tree resolved during each run. Before production use, generate and commit `package-lock.json` with the supported Node/npm toolchain, then change CI installation to `npm ci`.
+CI runs `npm ci` and `npm run check` on Node.js 22 and 24, followed by `npm audit --audit-level=high`.
 
 ## Project layout
 
 ```text
 src/
-  agents/research-agent.ts  # Research agent instructions and SDK run
-  security/input.ts         # Input validation and log redaction helper
+  agents/research-agent.ts  # Agent instructions and SDK execution
+  security/input.ts         # Input validation and secret redaction
   config.ts                 # Environment validation
   index.ts                  # CLI entry point
 tests/
-  security.test.ts           # Unit tests for validation and config
-.github/workflows/
-  ci.yml                     # Read-only CI workflow
-  dependabot.yml             # Scheduled dependency update checks
+  security.test.ts           # Input, configuration, and redaction tests
+.github/
+  workflows/ci.yml           # Read-only CI workflow
+  dependabot.yml             # Dependency update checks
+SECURITY.md                  # Vulnerability reporting policy
+CONTRIBUTING.md              # Contribution and validation guidance
 ```
-
-## GitHub setup
-
-Create an empty repository (suggested name: `openai-agents-research-ts`) under the intended GitHub owner. Then:
-
-```bash
-git init
-git add .
-git commit -m "chore: bootstrap OpenAI Agents research starter"
-git branch -M main
-git remote add origin https://github.com/<OWNER>/openai-agents-research-ts.git
-git push -u origin main
-```
-
-Replace `<OWNER>` with the actual GitHub owner. Do not paste a GitHub token into source files or chat.
-
-For the ChatGPT GitHub connector, grant access only to this repository if possible. The connector is intended for repository reading and analysis; use Codex or your local Git client for code changes and pushes.
 
 ## Security checklist before real research data
 
 - Use a dedicated OpenAI Platform project and a project-scoped API key.
-- Store production secrets in a secret manager, not in `.env` or Git.
-- Rotate a key immediately if it is exposed.
-- Set project spend limits/alerts and monitor API usage.
-- Avoid sending personal, confidential, regulated, or unpublished data unless the data handling terms and organizational policy permit it.
-- Keep tracing disabled for sensitive data unless the data-handling requirements have been reviewed.
+- Store production secrets in a secret manager, not in source control or frontend code.
+- Rotate a key immediately if it is exposed, and review project usage.
+- Configure project spend limits/alerts and monitor API usage.
+- Do not submit personal, confidential, regulated, or unpublished data unless applicable terms and organizational policy permit it.
+- Keep tracing disabled for sensitive data unless data-handling requirements have been reviewed.
 - Treat source documents and quoted content as untrusted input (prompt-injection defense).
-- Add human approval before introducing tools that write files, send messages, change accounts, or call external services.
-- Commit a reviewed npm lockfile and use `npm ci` for reproducible installs.
+- Require human approval before introducing tools that write files, send messages, change accounts, or call external services.
 - Protect `main` with pull requests and required CI checks.
 
-## Research workflow recommendation
+## Suggested research workflow
 
 1. Define a narrow research question.
 2. Record scope, assumptions, and inclusion/exclusion criteria.
@@ -113,4 +128,4 @@ For the ChatGPT GitHub connector, grant access only to this repository if possib
 
 ## License
 
-Choose a license before making this repository public. This scaffold does not assign one automatically.
+No license is currently declared. Add an appropriate license before redistributing or making this repository public.
