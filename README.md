@@ -6,6 +6,7 @@ A modular TypeScript platform starter built on the official OpenAI Agents SDK. I
 
 - TypeScript CLI research assistant using the OpenAI Agents SDK.
 - HTTP API with health, capability discovery, and agent-run endpoints.
+- Optional Zod-validated structured research output via `response_format: "structured"`.
 - Optional hosted web search using the Agents SDK `webSearchTool`; disabled by default.
 - Input schema validation, bounded JSON request bodies, request IDs, basic per-process rate limiting, and generic internal errors.
 - Bearer-token protection for API routes when configured.
@@ -85,7 +86,7 @@ When `APP_API_TOKEN` is configured, protected endpoints require:
 Authorization: Bearer YOUR_APP_API_TOKEN
 ```
 
-The API accepts only a JSON object with an `input` string (8–4,000 characters). Request bodies are capped at 16 KiB. A basic per-process limit of 30 agent requests per client address per minute is applied. Reverse-proxy deployments must define their trusted proxy/network boundary before using forwarded client-IP headers; this starter deliberately does not trust `X-Forwarded-For`.
+The API accepts a JSON object with an `input` string (8–4,000 characters) and an optional `response_format` (`text` or `structured`, default `text`). Structured responses are validated against a strict Zod schema. Request bodies are capped at 16 KiB. A basic per-process limit of 30 agent requests per client address per minute is applied. Reverse-proxy deployments must define their trusted proxy/network boundary before using forwarded client-IP headers; this starter deliberately does not trust `X-Forwarded-For`.
 
 ## API contract and reference
 
