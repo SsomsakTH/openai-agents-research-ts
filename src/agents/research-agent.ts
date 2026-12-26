@@ -21,9 +21,10 @@ export function createResearchAgent(config: AppConfig) {
 
 export async function answerResearchQuestion(
   agent: ReturnType<typeof createResearchAgent>,
-  question: string
+  question: string,
+  tracingDisabled: boolean
 ): Promise<string> {
-  const result = await run(agent, question);
+  const result = await run(agent, question, { tracingDisabled });
   return typeof result.finalOutput === "string"
     ? result.finalOutput
     : JSON.stringify(result.finalOutput);
