@@ -40,7 +40,6 @@ test("HTTP server applies bounded connection timeouts and header limits", () => 
   assert.equal(server.keepAliveTimeout, 5_000);
   assert.equal(server.maxHeadersCount, 100);
   assert.equal(server.maxRequestsPerSocket, 100);
-  server.close();
 });
 
 test("health endpoint is public and does not reveal configuration", async () => {
