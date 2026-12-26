@@ -70,3 +70,7 @@ For 429 responses, use the `Retry-After` header. The current rate limiter is in-
 A successful agent run can incur OpenAI API usage charges. Hosted web search is disabled by default and is enabled only by server configuration (`ENABLE_WEB_SEARCH=1`). API callers cannot enable it per request. CI tests mock the agent and do not call the OpenAI API.
 
 The current API does not provide persistent sessions, user identity, tenant isolation, streaming, file upload, billing metering, or external write actions. The capabilities endpoint reports the implemented feature flags.
+
+## HTTP runtime and capacity behavior
+
+The Node.js server sets a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, a 100-header limit, and a 100-request-per-socket limit. `SIGINT` and `SIGTERM` trigger graceful shutdown: idle connections are closed and active requests are allowed to complete. The in-memory rate-limit table is bounded to 10,000 client-address entries. Expired entries are pruned before a new entry is added; if the table remains full, the API returns `503 capacity_exceeded` rather than growing memory without bound. This per-process control is not distributed rate limiting.
