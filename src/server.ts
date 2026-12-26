@@ -11,6 +11,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 30;
 const MAX_RATE_ENTRIES = 10_000;
+const MAX_CONCURRENT_AGENT_RUNS = 5;
 const RunRequestSchema = z.object({ input: z.string() }).strict();
 
 type ApiDependencies = {
@@ -45,7 +46,7 @@ function clientKey(request: IncomingMessage): string {
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers["content-type"] ?? "";
-  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+  if (!/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
     throw Object.assign(new Error("Content-Type must be application/json"), { statusCode: 415 });
   }
 
@@ -69,6 +70,7 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
 
 export function createApiServer(config: AppConfig, dependencies: ApiDependencies = {}): Server {
   const rates = new Map<string, RateEntry>();
+  let activeAgentRuns = 0;
   const execute = dependencies.runAgent ?? (async (input: string, appConfig: AppConfig) => {
     const agent = createResearchAgent(appConfig);
     return answerResearchQuestion(agent, input, appConfig.tracingDisabled);
@@ -157,7 +159,22 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
           return;
         }
 
-        const output = await execute(input, config);
+        if (activeAgentRuns >= MAX_CONCURRENT_AGENT_RUNS) {
+          sendJson(response, 503, {
+            error: { code: "capacity_exceeded", message: "Agent execution capacity is temporarily unavailable." },
+            requestId
+          });
+          return;
+        }
+
+        activeAgentRuns += 1;
+        let output: string;
+        try {
+          output = await execute(input, config);
+        } finally {
+          activeAgentRuns -= 1;
+        }
+
         sendJson(response, 200, {
           id: requestId,
           object: "agent.run",
@@ -207,10 +224,10 @@ async function start(): Promise<void> {
   const shutdown = (signal: NodeJS.Signals): void => {
     if (shuttingDown) return;
     shuttingDown = true;
-    process.stdout.write(`Received ${signal}; shutting down HTTP server.\n`);
+    process.stdout.write(`Received ${signal}; shutting down HTTP server.\\n`);
     server.close((error) => {
       if (error) {
-        process.stderr.write(`Graceful shutdown failed: ${redactSecrets(error.message)}\n`);
+        process.stderr.write(`Graceful shutdown failed: ${redactSecrets(error.message)}\\n`);
         process.exitCode = 1;
       }
     });
@@ -221,7 +238,7 @@ async function start(): Promise<void> {
   process.once("SIGTERM", shutdown);
 
   server.listen(config.apiPort, config.apiHost, () => {
-    process.stdout.write(`API listening on http://${config.apiHost}:${config.apiPort}\n`);
+    process.stdout.write(`API listening on http://${config.apiHost}:${config.apiPort}\\n`);
   });
 }
 
@@ -229,7 +246,7 @@ const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "
 if (entry === import.meta.url) {
   start().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "Unknown startup error";
-    process.stderr.write(`API startup failed: ${redactSecrets(message)}\n`);
+    process.stderr.write(`API startup failed: ${redactSecrets(message)}\\n`);
     process.exitCode = 1;
   });
 }
