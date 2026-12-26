@@ -31,9 +31,9 @@ All responses are JSON and include an `x-request-id` response header. Error bodi
 ## Run an agent
 
 ```bash
-curl --fail-with-body http://127.0.0.1:3000/v1/agent/run \\
-  -H 'content-type: application/json' \\
-  -H "authorization: Bearer $APP_API_TOKEN" \\
+curl --fail-with-body http://127.0.0.1:3000/v1/agent/run \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $APP_API_TOKEN" \
   -d '{"input":"Compare REST and RPC API design for a TypeScript service."}'
 ```
 
