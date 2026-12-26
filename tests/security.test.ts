@@ -74,3 +74,20 @@ test("normalizes surrounding whitespace from a valid API key", () => {
   const config = loadConfig({ OPENAI_API_KEY: "  test-key  " });
   assert.equal(config.apiKey, "test-key");
 });
+
+test("treats blank optional model and application token values as unset", () => {
+  const config = loadConfig({
+    OPENAI_API_KEY: "test-key",
+    OPENAI_MODEL: "",
+    APP_API_TOKEN: ""
+  });
+  assert.equal(config.model, undefined);
+  assert.equal(config.apiToken, undefined);
+});
+
+test("rejects short application tokens", () => {
+  assert.throws(
+    () => loadConfig({ OPENAI_API_KEY: "test-key", APP_API_TOKEN: "short" }),
+    /Invalid environment configuration/
+  );
+});
