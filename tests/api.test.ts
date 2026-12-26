@@ -33,6 +33,16 @@ async function withServer(
   }
 }
 
+test("HTTP server applies bounded connection timeouts and header limits", () => {
+  const server = createApiServer(baseConfig);
+  assert.equal(server.requestTimeout, 30_000);
+  assert.equal(server.headersTimeout, 10_000);
+  assert.equal(server.keepAliveTimeout, 5_000);
+  assert.equal(server.maxHeadersCount, 100);
+  assert.equal(server.maxRequestsPerSocket, 100);
+  server.close();
+});
+
 test("health endpoint is public and does not reveal configuration", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/health`);
@@ -104,14 +114,16 @@ test("agent run rejects unknown request fields", async () => {
   });
 });
 
-test("agent run rejects non-JSON content types", async () => {
+test("agent run rejects non-JSON content types including JSON lookalikes", async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/v1/agent/run`, {
-      method: "POST",
-      headers: { "content-type": "text/plain" },
-      body: "question"
-    });
-    assert.equal(response.status, 415);
+    for (const contentType of ["text/plain", "application/jsonp"]) {
+      const response = await fetch(`${baseUrl}/v1/agent/run`, {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body: "question"
+      });
+      assert.equal(response.status, 415);
+    }
   });
 });
 
