@@ -2,15 +2,16 @@
 
 This roadmap distinguishes implemented foundations from planned capabilities. A feature is not complete until its implementation, tests, documentation, and operational controls are merged.
 
-## Phase 1 — API and agent foundation (current branch)
+## Phase 1 — API and agent foundation (implemented)
 
 - [x] Modular agent factory and optional hosted web search (opt-in).
 - [x] HTTP health, capability, and agent-run endpoints.
 - [x] Server-side OpenAI key handling.
 - [x] App bearer-token boundary for production/public binding.
-- [x] Request validation, body-size cap, request IDs, basic rate limiting.
+- [x] Request validation, body-size cap, request IDs, bounded in-memory rate limiting.
+- [x] HTTP connection timeouts, header limits, and graceful SIGINT/SIGTERM shutdown.
 - [x] API/configuration tests without live model calls.
-- [ ] CI verification and merge.
+- [x] CI verification and merge.
 
 ## Phase 2 — Durable sessions and identity
 
@@ -37,8 +38,8 @@ This roadmap distinguishes implemented foundations from planned capabilities. A 
 ## Phase 5 — Production operations and developer experience
 
 - Add deployment manifests and environment-specific configuration.
-- Add health/readiness probes, graceful shutdown, and alerting.
-- Add OpenAPI contract generation and SDK/client examples.
+- Add health/readiness probes, backups, alerting, and incident procedures.
+- Add OpenAPI contract validation in CI and generated SDK/client examples.
 - Add admin console only after identity, role-based access, and audit trails exist.
 
 ## Acceptance criteria

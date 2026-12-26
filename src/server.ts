@@ -10,6 +10,7 @@ import { redactSecrets, validateResearchQuestion } from "./security/input.js";
 const MAX_BODY_BYTES = 16 * 1024;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 30;
+const MAX_RATE_ENTRIES = 10_000;
 const RunRequestSchema = z.object({ input: z.string() }).strict();
 
 type ApiDependencies = {
@@ -44,7 +45,7 @@ function clientKey(request: IncomingMessage): string {
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers["content-type"] ?? "";
-  if (!contentType.toLowerCase().startsWith("application/json")) {
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
     throw Object.assign(new Error("Content-Type must be application/json"), { statusCode: 415 });
   }
 
@@ -73,7 +74,7 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
     return answerResearchQuestion(agent, input, appConfig.tracingDisabled);
   });
 
-  return createServer(async (request, response) => {
+  const server = createServer(async (request, response) => {
     const requestId = randomUUID();
     response.setHeader("x-request-id", requestId);
 
@@ -115,6 +116,18 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
         const now = Date.now();
         const current = rates.get(key);
         if (!current || current.resetAt <= now) {
+          if (!current && rates.size >= MAX_RATE_ENTRIES) {
+            for (const [entryKey, entry] of rates) {
+              if (entry.resetAt <= now) rates.delete(entryKey);
+            }
+            if (rates.size >= MAX_RATE_ENTRIES) {
+              sendJson(response, 503, {
+                error: { code: "capacity_exceeded", message: "Request capacity is temporarily unavailable." },
+                requestId
+              });
+              return;
+            }
+          }
           rates.set(key, { count: 1, resetAt: now + WINDOW_MS });
         } else if (current.count >= MAX_REQUESTS_PER_WINDOW) {
           response.setHeader("retry-after", String(Math.ceil((current.resetAt - now) / 1000)));
@@ -176,11 +189,37 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
       }
     }
   });
+
+  // Bound connection resource usage; upstream proxies should enforce compatible limits.
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 100;
+  server.maxRequestsPerSocket = 100;
+  return server;
 }
 
 async function start(): Promise<void> {
   const config = loadConfig();
   const server = createApiServer(config);
+  let shuttingDown = false;
+
+  const shutdown = (signal: NodeJS.Signals): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    process.stdout.write(`Received ${signal}; shutting down HTTP server.\n`);
+    server.close((error) => {
+      if (error) {
+        process.stderr.write(`Graceful shutdown failed: ${redactSecrets(error.message)}\n`);
+        process.exitCode = 1;
+      }
+    });
+    server.closeIdleConnections();
+  };
+
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+
   server.listen(config.apiPort, config.apiHost, () => {
     process.stdout.write(`API listening on http://${config.apiHost}:${config.apiPort}\n`);
   });

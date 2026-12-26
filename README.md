@@ -147,3 +147,7 @@ Do not expose this service to the public internet until a production identity pr
 - Rotate exposed credentials immediately and review usage.
 
 See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## HTTP runtime safeguards
+
+The API server applies bounded Node.js HTTP connection settings: a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, at most 100 request headers, and at most 100 requests per socket. The process handles `SIGINT` and `SIGTERM` by stopping new connections, closing idle connections, and allowing active requests to finish. The in-memory rate-limit table is capped at 10,000 client entries; expired entries are pruned before capacity is rejected with HTTP 503. These are defense-in-depth controls, not substitutes for an upstream reverse proxy, distributed rate limiting, or production load testing.
