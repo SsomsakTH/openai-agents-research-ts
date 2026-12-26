@@ -71,6 +71,7 @@ test("capabilities endpoint reports disabled features honestly", async () => {
     });
     assert.equal(response.status, 200);
     const body = await response.json() as { capabilities: Record<string, unknown> };
+    assert.equal(body.capabilities.structuredOutputs, true);
     assert.equal(body.capabilities.webSearch, false);
     assert.equal(body.capabilities.persistentSessions, false);
   }, { ...baseConfig, apiToken: "a".repeat(40) });
