@@ -86,8 +86,14 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AgentRunRequest"
-            example:
-              input: Explain typed API design in TypeScript.
+            examples:
+              text:
+                value:
+                  input: Explain typed API design in TypeScript.
+              structured:
+                value:
+                  input: Explain typed API design in TypeScript.
+                  response_format: structured
       responses:
         "200":
           description: Agent completed successfully.
@@ -98,11 +104,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentRunResponse"
-              example:
-                id: 3b12f1df-5232-4804-897e-917bf397618a
-                object: agent.run
-                output: A typed API makes request and response contracts explicit...
-                created_at: "2026-12-26T10:00:00.000Z"
+              examples:
+                text:
+                  value:
+                    id: 3b12f1df-5232-4804-897e-917bf397618a
+                    object: agent.run
+                    output: A typed API makes request and response contracts explicit...
+                    created_at: "2026-12-26T10:00:00.000Z"
+                structured:
+                  value:
+                    id: 3b12f1df-5232-4804-897e-917bf397618a
+                    object: agent.run.structured
+                    output:
+                      summary: A typed API makes request and response contracts explicit.
+                      keyPoints: [Validate inputs at the API boundary.]
+                      assumptions: [The service is implemented in TypeScript.]
+                      openQuestions: [Which identity provider will be used?]
+                      sources: []
+                    created_at: "2026-12-26T10:00:00.000Z"
         "400":
           description: Malformed JSON, invalid request shape, or invalid input.
           headers:
@@ -260,6 +279,11 @@ components:
           minLength: 8
           maxLength: 4000
           description: Research question; surrounding whitespace is trimmed before validation.
+        response_format:
+          type: string
+          enum: [text, structured]
+          default: text
+          description: Select plain text or schema-validated structured research output.
     AgentRunResponse:
       type: object
       additionalProperties: false
@@ -270,12 +294,60 @@ components:
           format: uuid
         object:
           type: string
-          const: agent.run
+          enum: [agent.run, agent.run.structured]
         output:
-          type: string
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/StructuredResearchOutput"
         created_at:
           type: string
           format: date-time
+    StructuredResearchOutput:
+      type: object
+      additionalProperties: false
+      required: [summary, keyPoints, assumptions, openQuestions, sources]
+      properties:
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        keyPoints:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            minLength: 1
+            maxLength: 500
+        assumptions:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            minLength: 1
+            maxLength: 500
+        openQuestions:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            minLength: 1
+            maxLength: 500
+        sources:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, url]
+            properties:
+              title:
+                type: string
+                minLength: 1
+                maxLength: 300
+              url:
+                type: string
+                format: uri
+                maxLength: 2048
     ErrorResponse:
       type: object
       additionalProperties: false
