@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A security-conscious TypeScript research starter using the OpenAI Agents SDK.",
+  "description": "A modular, security-conscious OpenAI Agents SDK developer platform starter.",
   "engines": { "node": ">=22" },
   "scripts": {
     "dev": "tsx src/index.ts",
+    "dev:api": "tsx src/server.ts",
+    "start:api": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "build": "tsc"
   },
   "dependencies": {
     "@openai/agents": "^0.25.0",
