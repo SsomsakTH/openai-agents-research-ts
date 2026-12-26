@@ -60,6 +60,7 @@ paths:
                 apiVersion: v1
                 capabilities:
                   agentRuns: true
+                  structuredOutputs: true
                   webSearch: false
                   persistentSessions: false
                   externalWriteActions: false
@@ -252,11 +253,15 @@ components:
         capabilities:
           type: object
           additionalProperties: false
-          required: [agentRuns, webSearch, persistentSessions, externalWriteActions]
+          required: [agentRuns, structuredOutputs, webSearch, persistentSessions, externalWriteActions]
           properties:
             agentRuns:
               type: boolean
               const: true
+            structuredOutputs:
+              type: boolean
+              const: true
+              description: Zod-validated structured research output is available.
             webSearch:
               type: boolean
               description: True only when ENABLE_WEB_SEARCH=1.
