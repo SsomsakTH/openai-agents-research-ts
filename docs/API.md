@@ -62,9 +62,11 @@ Successful response:
 | 415 | Content-Type is not `application/json` |
 | 429 | More than 30 agent requests per client address in the current 60-second window |
 | 500 | Internal error; implementation details are not returned |
-| 503 | In-memory rate-limit capacity is exhausted after expired entries are pruned |
+| 503 | In-memory rate-limit table is full or all five agent execution slots are occupied |
 
 For 429 responses, use the `Retry-After` header. The current rate limiter is in-memory and per process; its entry table is capped at 10,000 client addresses. Expired entries are pruned before insertion. If capacity remains exhausted, the API returns 503. This is not suitable as the only control for a multi-instance public deployment.
+
+Agent execution is also bounded to five concurrent runs per process. When all slots are occupied, new valid requests receive `503 capacity_exceeded` rather than creating an unbounded queue. The slot is released whether the agent succeeds or throws. This is a per-process safety limit, not a global concurrency quota.
 
 ## Cost and capability notes
 
@@ -74,4 +76,4 @@ The current API does not provide persistent sessions, user identity, tenant isol
 
 ## HTTP runtime and capacity behavior
 
-The Node.js server sets a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, a 100-header limit, and a 100-request-per-socket limit. `SIGINT` and `SIGTERM` trigger graceful shutdown: idle connections are closed and active requests are allowed to complete. The in-memory rate-limit table is bounded to 10,000 client-address entries. Expired entries are pruned before a new entry is added; if the table remains full, the API returns `503 capacity_exceeded` rather than growing memory without bound. This per-process control is not distributed rate limiting.
+The Node.js server sets a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, a 100-header limit, and a 100-request-per-socket limit. `SIGINT` and `SIGTERM` trigger graceful shutdown: idle connections are closed and active requests are allowed to complete. The in-memory rate-limit table is bounded to 10,000 client-address entries, and agent execution is bounded to five concurrent runs per process. These are local process safeguards, not distributed controls; production deployments need an upstream/global rate limiter and capacity management.

@@ -87,6 +87,39 @@ test("agent run validates input before invoking the model", async () => {
   });
 });
 
+test("agent runs are capped at five concurrent executions", async () => {
+  let calls = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+
+  await withServer(async (baseUrl) => {
+    const send = () => fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "Explain typed API design in TypeScript." })
+    });
+    const activeRequests = Array.from({ length: 5 }, () => send());
+
+    for (let attempt = 0; attempt < 100 && calls < 5; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.equal(calls, 5);
+
+    const overflow = await send();
+    assert.equal(overflow.status, 503);
+    const overflowBody = await overflow.json() as { error: { code: string } };
+    assert.equal(overflowBody.error.code, "capacity_exceeded");
+
+    release();
+    const responses = await Promise.all(activeRequests);
+    assert.deepEqual(responses.map((response) => response.status), [200, 200, 200, 200, 200]);
+  }, baseConfig, async () => {
+    calls += 1;
+    await gate;
+    return "Mock agent response";
+  });
+});
+
 test("agent run returns a request-correlated response", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/agent/run`, {

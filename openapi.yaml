@@ -74,7 +74,8 @@ paths:
       description: |
         Executes the configured research agent. A successful request may incur
         OpenAI API usage charges. CI tests use a mock and do not call the model.
-        The service validates input before invoking the agent.
+        The service validates input before invoking the agent. At most five
+        agent runs execute concurrently per process; excess requests receive 503.
       security:
         - BearerAuth: []
         - {}
@@ -158,7 +159,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
-          description: In-memory rate-limit capacity is exhausted after expired entries are pruned.
+          description: In-memory rate-limit capacity is exhausted or all five per-process agent execution slots are occupied.
           headers:
             x-request-id:
               $ref: "#/components/headers/RequestId"

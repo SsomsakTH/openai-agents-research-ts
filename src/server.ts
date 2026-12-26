@@ -11,6 +11,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 30;
 const MAX_RATE_ENTRIES = 10_000;
+const MAX_CONCURRENT_AGENT_RUNS = 5;
 const RunRequestSchema = z.object({ input: z.string() }).strict();
 
 type ApiDependencies = {
@@ -69,6 +70,7 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
 
 export function createApiServer(config: AppConfig, dependencies: ApiDependencies = {}): Server {
   const rates = new Map<string, RateEntry>();
+  let activeAgentRuns = 0;
   const execute = dependencies.runAgent ?? (async (input: string, appConfig: AppConfig) => {
     const agent = createResearchAgent(appConfig);
     return answerResearchQuestion(agent, input, appConfig.tracingDisabled);
@@ -157,7 +159,22 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
           return;
         }
 
-        const output = await execute(input, config);
+        if (activeAgentRuns >= MAX_CONCURRENT_AGENT_RUNS) {
+          sendJson(response, 503, {
+            error: { code: "capacity_exceeded", message: "Agent execution capacity is temporarily unavailable." },
+            requestId
+          });
+          return;
+        }
+
+        activeAgentRuns += 1;
+        let output: string;
+        try {
+          output = await execute(input, config);
+        } finally {
+          activeAgentRuns -= 1;
+        }
+
         sendJson(response, 200, {
           id: requestId,
           object: "agent.run",
