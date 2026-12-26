@@ -1,0 +1,286 @@
+openapi: 3.1.0
+info:
+  title: OpenAI Developer Platform API
+  version: 1.0.0
+  description: |
+    HTTP API for the TypeScript OpenAI Agents SDK foundation.
+
+    Authentication is conditional: when APP_API_TOKEN is configured, protected
+    endpoints require an Authorization: Bearer token. In local development
+    without APP_API_TOKEN, these endpoints are unauthenticated. Do not expose
+    that configuration to an untrusted network.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local development default
+tags:
+  - name: System
+  - name: Agent
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Liveness check
+      security: []
+      responses:
+        "200":
+          description: Service is alive.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                service: openai-developer-platform
+                requestId: 3b12f1df-5232-4804-897e-917bf397618a
+  /v1/capabilities:
+    get:
+      tags: [System]
+      operationId: getCapabilities
+      summary: Discover enabled platform capabilities
+      description: Reports implemented capabilities; false values indicate features that are not implemented or enabled.
+      security:
+        - BearerAuth: []
+        - {}
+      responses:
+        "200":
+          description: Capability information.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesResponse"
+              example:
+                service: openai-developer-platform
+                apiVersion: v1
+                capabilities:
+                  agentRuns: true
+                  webSearch: false
+                  persistentSessions: false
+                  externalWriteActions: false
+                requestId: 3b12f1df-5232-4804-897e-917bf397618a
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/agent/run:
+    post:
+      tags: [Agent]
+      operationId: runResearchAgent
+      summary: Run the research agent
+      description: |
+        Executes the configured research agent. A successful request may incur
+        OpenAI API usage charges. CI tests use a mock and do not call the model.
+        The service validates input before invoking the agent.
+      security:
+        - BearerAuth: []
+        - {}
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRunRequest"
+            example:
+              input: Explain typed API design in TypeScript.
+      responses:
+        "200":
+          description: Agent completed successfully.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRunResponse"
+              example:
+                id: 3b12f1df-5232-4804-897e-917bf397618a
+                object: agent.run
+                output: A typed API makes request and response contracts explicit...
+                created_at: "2026-12-26T10:00:00.000Z"
+        "400":
+          description: Malformed JSON, invalid request shape, or invalid input.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidRequest:
+                  value:
+                    error:
+                      code: invalid_request
+                      message: Body must be an object containing only a string input field.
+                    requestId: 3b12f1df-5232-4804-897e-917bf397618a
+                invalidInput:
+                  value:
+                    error:
+                      code: invalid_input
+                      message: Input must contain 8 to 4,000 characters.
+                    requestId: 3b12f1df-5232-4804-897e-917bf397618a
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: Request body exceeds 16 KiB.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: Content-Type is not application/json.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Per-process client-address rate limit exceeded (30 requests per minute).
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            retry-after:
+              description: Seconds until the current rate-limit window resets.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error. Details are intentionally not exposed.
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Required only when APP_API_TOKEN is configured on the server.
+  headers:
+    RequestId:
+      description: Unique identifier for correlating the request and response.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: A valid bearer token is required when API token protection is enabled.
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: unauthorized
+              message: A valid bearer token is required.
+            requestId: 3b12f1df-5232-4804-897e-917bf397618a
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, service, requestId]
+      properties:
+        status:
+          type: string
+          const: ok
+        service:
+          type: string
+          const: openai-developer-platform
+        requestId:
+          type: string
+          format: uuid
+    CapabilitiesResponse:
+      type: object
+      additionalProperties: false
+      required: [service, apiVersion, capabilities, requestId]
+      properties:
+        service:
+          type: string
+          const: openai-developer-platform
+        apiVersion:
+          type: string
+          const: v1
+        capabilities:
+          type: object
+          additionalProperties: false
+          required: [agentRuns, webSearch, persistentSessions, externalWriteActions]
+          properties:
+            agentRuns:
+              type: boolean
+              const: true
+            webSearch:
+              type: boolean
+              description: True only when ENABLE_WEB_SEARCH=1.
+            persistentSessions:
+              type: boolean
+              const: false
+            externalWriteActions:
+              type: boolean
+              const: false
+        requestId:
+          type: string
+          format: uuid
+    AgentRunRequest:
+      type: object
+      additionalProperties: false
+      required: [input]
+      properties:
+        input:
+          type: string
+          minLength: 8
+          maxLength: 4000
+          description: Research question; surrounding whitespace is trimmed before validation.
+    AgentRunResponse:
+      type: object
+      additionalProperties: false
+      required: [id, object, output, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        object:
+          type: string
+          const: agent.run
+        output:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error, requestId]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+              maxLength: 200
+        requestId:
+          type: string
+          format: uuid
