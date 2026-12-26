@@ -1,0 +1,72 @@
+# HTTP API Reference
+
+The canonical machine-readable contract is [OpenAPI 3.1](../openapi.yaml).
+
+## Base URL
+
+Local development defaults to `http://127.0.0.1:3000`. The server binds to loopback by default.
+
+## Authentication
+
+When `APP_API_TOKEN` is configured, `GET /v1/capabilities` and `POST /v1/agent/run` require:
+
+```http
+Authorization: Bearer <APP_API_TOKEN>
+```
+
+The token must contain at least 32 characters. Generate it locally with a cryptographically secure random generator. Do not reuse the OpenAI API key as the application token.
+
+For local development without `APP_API_TOKEN`, protected routes are intentionally unauthenticated. Keep the server on loopback; do not expose this mode to a LAN or public network. Production mode and non-loopback binding require the application token.
+
+## Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/health` | Public liveness response |
+| GET | `/v1/capabilities` | Reports enabled and unavailable capabilities |
+| POST | `/v1/agent/run` | Runs the configured research agent |
+
+All responses are JSON and include an `x-request-id` response header. Error bodies also include `requestId`.
+
+## Run an agent
+
+```bash
+curl --fail-with-body http://127.0.0.1:3000/v1/agent/run \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $APP_API_TOKEN" \
+  -d '{"input":"Compare REST and RPC API design for a TypeScript service."}'
+```
+
+The request body must be a JSON object containing exactly one field, `input`. The trimmed input must contain 8–4,000 characters. The body limit is 16 KiB.
+
+Successful response:
+
+```json
+{
+  "id": "3b12f1df-5232-4804-897e-917bf397618a",
+  "object": "agent.run",
+  "output": "Agent response text",
+  "created_at": "2026-12-26T10:00:00.000Z"
+}
+```
+
+## Status codes
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Request completed |
+| 400 | Malformed JSON, invalid request shape, or invalid input |
+| 401 | Missing or invalid bearer token when token protection is enabled |
+| 404 | Unknown route |
+| 413 | Request body exceeds 16 KiB |
+| 415 | Content-Type is not `application/json` |
+| 429 | More than 30 agent requests per client address in the current 60-second window |
+| 500 | Internal error; implementation details are not returned |
+
+For 429 responses, use the `Retry-After` header. The current rate limiter is in-memory and per process; it is not suitable as the only control for a multi-instance public deployment.
+
+## Cost and capability notes
+
+A successful agent run can incur OpenAI API usage charges. Hosted web search is disabled by default and is enabled only by server configuration (`ENABLE_WEB_SEARCH=1`). API callers cannot enable it per request. CI tests mock the agent and do not call the OpenAI API.
+
+The current API does not provide persistent sessions, user identity, tenant isolation, streaming, file upload, billing metering, or external write actions. The capabilities endpoint reports the implemented feature flags.
