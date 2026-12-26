@@ -91,3 +91,44 @@ test("rejects short application tokens", () => {
     /Invalid environment configuration/
   );
 });
+
+test("requires an application token in production", () => {
+  assert.throws(
+    () => loadConfig({ OPENAI_API_KEY: "test-key", NODE_ENV: "production" }),
+    /APP_API_TOKEN is required in production/
+  );
+});
+
+test("requires an application token for non-loopback binding", () => {
+  assert.throws(
+    () => loadConfig({ OPENAI_API_KEY: "test-key", API_HOST: "0.0.0.0" }),
+    /APP_API_TOKEN is required when API_HOST is not loopback/
+  );
+});
+
+test("allows production configuration with a sufficiently long application token", () => {
+  const config = loadConfig({
+    OPENAI_API_KEY: "test-key",
+    NODE_ENV: "production",
+    APP_API_TOKEN: "a".repeat(40)
+  });
+  assert.equal(config.nodeEnv, "production");
+  assert.equal(config.apiToken, "a".repeat(40));
+});
+
+test("allows non-loopback binding only when an application token is configured", () => {
+  const config = loadConfig({
+    OPENAI_API_KEY: "test-key",
+    API_HOST: "0.0.0.0",
+    APP_API_TOKEN: "b".repeat(40)
+  });
+  assert.equal(config.apiHost, "0.0.0.0");
+  assert.equal(config.apiToken, "b".repeat(40));
+});
+
+test("rejects API ports outside the valid TCP range", () => {
+  assert.throws(
+    () => loadConfig({ OPENAI_API_KEY: "test-key", API_PORT: "65536" }),
+    /Invalid environment configuration/
+  );
+});
