@@ -19,7 +19,8 @@ export function redactSecrets(value: string): string {
     .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED_API_KEY]")
     .replace(/\b(Bearer\s+)\S+/gi, "$1[REDACTED]")
     .replace(
-      /\b(OPENAI_API_KEY\s*[:=]\s*)["']?[^"'\s,}]+["']?/gi,
-      "$1[REDACTED]"
+      /\b(OPENAI_API_KEY\s*[:=]\s*)(["']?)[^"'\s,}]+(["']?)/gi,
+      (_match, prefix: string, quote: string, _closingQuote: string) =>
+        `${prefix}${quote}[REDACTED]${quote}`
     );
 }
