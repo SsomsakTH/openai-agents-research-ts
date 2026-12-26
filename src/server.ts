@@ -104,6 +104,7 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
           apiVersion: "v1",
           capabilities: {
             agentRuns: true,
+            structuredOutputs: true,
             webSearch: config.enableWebSearch,
             persistentSessions: false,
             externalWriteActions: false
