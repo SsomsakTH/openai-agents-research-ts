@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { loadConfig, type AppConfig } from "./config.js";
-import { createResearchAgent, answerResearchQuestion } from "./agents/research-agent.js";
+import { createResearchAgent, answerResearchQuestion, createStructuredResearchAgent, answerStructuredResearchQuestion, type StructuredResearchOutput } from "./agents/research-agent.js";
 import { redactSecrets, validateResearchQuestion } from "./security/input.js";
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -12,10 +12,11 @@ const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 30;
 const MAX_RATE_ENTRIES = 10_000;
 const MAX_CONCURRENT_AGENT_RUNS = 5;
-const RunRequestSchema = z.object({ input: z.string() }).strict();
+const RunRequestSchema = z.object({ input: z.string(), response_format: z.enum(["text", "structured"]).optional() }).strict();
 
 type ApiDependencies = {
   runAgent?: (input: string, config: AppConfig) => Promise<string>;
+  runStructuredAgent?: (input: string, config: AppConfig) => Promise<StructuredResearchOutput>;
 };
 
 type RateEntry = { count: number; resetAt: number };
@@ -75,6 +76,10 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
     const agent = createResearchAgent(appConfig);
     return answerResearchQuestion(agent, input, appConfig.tracingDisabled);
   });
+  const executeStructured = dependencies.runStructuredAgent ?? (async (input: string, appConfig: AppConfig) => {
+    const agent = createStructuredResearchAgent(appConfig);
+    return answerStructuredResearchQuestion(agent, input, appConfig.tracingDisabled);
+  });
 
   const server = createServer(async (request, response) => {
     const requestId = randomUUID();
@@ -99,6 +104,7 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
           apiVersion: "v1",
           capabilities: {
             agentRuns: true,
+            structuredOutputs: true,
             webSearch: config.enableWebSearch,
             persistentSessions: false,
             externalWriteActions: false
@@ -168,16 +174,17 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
         }
 
         activeAgentRuns += 1;
-        let output: string;
+        let output: string | StructuredResearchOutput;
+        const structured = parsedBody.data.response_format === "structured";
         try {
-          output = await execute(input, config);
+          output = structured ? await executeStructured(input, config) : await execute(input, config);
         } finally {
           activeAgentRuns -= 1;
         }
 
         sendJson(response, 200, {
           id: requestId,
-          object: "agent.run",
+          object: structured ? "agent.run.structured" : "agent.run",
           output,
           created_at: new Date().toISOString()
         });

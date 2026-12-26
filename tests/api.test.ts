@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { createApiServer } from "../src/server.js";
 import type { AppConfig } from "../src/config.js";
+import type { StructuredResearchOutput } from "../src/agents/research-agent.js";
 
 const baseConfig: AppConfig = {
   apiKey: "test-key",
@@ -16,9 +17,13 @@ const baseConfig: AppConfig = {
 async function withServer(
   run: (baseUrl: string) => Promise<void>,
   config: AppConfig = baseConfig,
-  execute?: (input: string, appConfig: AppConfig) => Promise<string>
+  execute?: (input: string, appConfig: AppConfig) => Promise<string>,
+  executeStructured?: (input: string, appConfig: AppConfig) => Promise<StructuredResearchOutput>
 ): Promise<void> {
-  const server = createApiServer(config, execute ? { runAgent: execute } : {});
+  const server = createApiServer(config, {
+    ...(execute ? { runAgent: execute } : {}),
+    ...(executeStructured ? { runStructuredAgent: executeStructured } : {})
+  });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -66,6 +71,7 @@ test("capabilities endpoint reports disabled features honestly", async () => {
     });
     assert.equal(response.status, 200);
     const body = await response.json() as { capabilities: Record<string, unknown> };
+    assert.equal(body.capabilities.structuredOutputs, true);
     assert.equal(body.capabilities.webSearch, false);
     assert.equal(body.capabilities.persistentSessions, false);
   }, { ...baseConfig, apiToken: "a".repeat(40) });
@@ -163,5 +169,49 @@ test("unknown routes return a stable not-found response", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/unknown`);
     assert.equal(response.status, 404);
+  });
+});
+
+
+test("structured agent runs return schema-shaped JSON without calling the text runner", async () => {
+  const expected: StructuredResearchOutput = {
+    summary: "A typed API makes contracts explicit.",
+    keyPoints: ["Validate inputs at the boundary."],
+    assumptions: ["The service uses TypeScript."],
+    openQuestions: ["Which identity provider will be used?"],
+    sources: []
+  };
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        input: "Explain typed API design in TypeScript.",
+        response_format: "structured"
+      })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      object: string;
+      output: StructuredResearchOutput;
+    };
+    assert.equal(body.object, "agent.run.structured");
+    assert.deepEqual(body.output, expected);
+  }, baseConfig, async () => {
+    throw new Error("Text runner must not be invoked for structured output");
+  }, async () => expected);
+});
+
+test("agent run rejects unsupported response formats", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/agent/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        input: "Explain typed API design in TypeScript.",
+        response_format: "xml"
+      })
+    });
+    assert.equal(response.status, 400);
   });
 });

@@ -22,7 +22,7 @@ This roadmap distinguishes implemented foundations from planned capabilities. A 
 
 ## Phase 3 — Developer APIs and tools
 
-- Add typed structured-output endpoints with versioned Zod schemas.
+- [x] Add typed structured research output with a strict Zod schema and OpenAPI contract (initial schema version; versioned schema evolution remains planned).
 - Add function-tool registry with allowlists, timeouts, and per-tool authorization.
 - Add MCP client/server integration only after trust and approval policies are defined.
 - Add file upload validation, malware scanning, and OpenAI vector-store lifecycle controls.
