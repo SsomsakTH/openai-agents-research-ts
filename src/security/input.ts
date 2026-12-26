@@ -10,11 +10,16 @@ export function validateResearchQuestion(value: string): string {
 }
 
 /**
- * Redacts common API-key-shaped strings before writing diagnostic text to logs.
- * This is defense-in-depth, not a substitute for never logging secrets.
+ * Redacts common API-key and authorization-token patterns before diagnostic
+ * text is written to logs. This is defense-in-depth, not a substitute for
+ * never logging secrets or for rotating an exposed credential.
  */
 export function redactSecrets(value: string): string {
   return value
     .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED_API_KEY]")
-    .replace(/(OPENAI_API_KEY\s*[:=]\s*)\S+/gi, "$1[REDACTED]");
+    .replace(/\b(Bearer\s+)\S+/gi, "$1[REDACTED]")
+    .replace(
+      /\b(OPENAI_API_KEY\s*[:=]\s*)["']?[^"'\s,}]+["']?/gi,
+      "$1[REDACTED]"
+    );
 }
