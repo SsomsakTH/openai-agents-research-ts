@@ -7,7 +7,7 @@ async function main(): Promise<void> {
     const question = validateResearchQuestion(process.argv.slice(2).join(" "));
     const config = loadConfig();
     const agent = createResearchAgent(config);
-    const answer = await answerResearchQuestion(agent, question);
+    const answer = await answerResearchQuestion(agent, question, config.tracingDisabled);
     process.stdout.write(`${answer}\n`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown application error";
