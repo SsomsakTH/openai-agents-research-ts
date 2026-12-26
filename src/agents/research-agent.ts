@@ -1,4 +1,4 @@
-import { Agent, run } from "@openai/agents";
+import { Agent, Runner } from "@openai/agents";
 import type { AppConfig } from "../config.js";
 
 export function createResearchAgent(config: AppConfig) {
@@ -24,7 +24,9 @@ export async function answerResearchQuestion(
   question: string,
   tracingDisabled: boolean
 ): Promise<string> {
-  const result = await run(agent, question, { tracingDisabled });
+  // tracingDisabled is a Runner-level RunConfig option, not a run() utility option.
+  const runner = new Runner({ tracingDisabled });
+  const result = await runner.run(agent, question);
   return typeof result.finalOutput === "string"
     ? result.finalOutput
     : JSON.stringify(result.finalOutput);
