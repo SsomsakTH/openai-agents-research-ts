@@ -38,8 +38,9 @@ function isAuthorized(request: IncomingMessage, token?: string): boolean {
   if (typeof header !== "string") return false;
   // HTTP authentication scheme names are case-insensitive (RFC 9110).
   const match = /^Bearer +(.+)$/i.exec(header);
-  if (!match) return false;
-  const supplied = Buffer.from(match[1]);
+  const suppliedToken = match?.[1];
+  if (typeof suppliedToken !== "string" || suppliedToken.length === 0) return false;
+  const supplied = Buffer.from(suppliedToken);
   const expected = Buffer.from(token);
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
