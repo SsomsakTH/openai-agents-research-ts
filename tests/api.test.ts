@@ -227,6 +227,16 @@ test("bearer authentication scheme is case-insensitive", async () => {
       assert.equal(response.status, 200);
     }
 
+    const multipleSpaces = await fetch(`${baseUrl}/v1/capabilities`, {
+      headers: { authorization: `Bearer     ${token}` }
+    });
+    assert.equal(multipleSpaces.status, 200);
+
+    const missingToken = await fetch(`${baseUrl}/v1/capabilities`, {
+      headers: { authorization: "Bearer     " }
+    });
+    assert.equal(missingToken.status, 401);
+
     const invalidScheme = await fetch(`${baseUrl}/v1/capabilities`, {
       headers: { authorization: `Basic ${token}` }
     });
