@@ -35,8 +35,12 @@ function sendJson(response: ServerResponse, status: number, payload: unknown): v
 function isAuthorized(request: IncomingMessage, token?: string): boolean {
   if (!token) return true;
   const header = request.headers.authorization;
-  if (typeof header !== "string" || !header.startsWith("Bearer ")) return false;
-  const supplied = Buffer.from(header.slice(7));
+  if (typeof header !== "string") return false;
+  // HTTP authentication scheme names are case-insensitive (RFC 9110).
+  const match = /^Bearer +(.+)$/i.exec(header);
+  const suppliedToken = match?.[1];
+  if (typeof suppliedToken !== "string" || suppliedToken.length === 0) return false;
+  const supplied = Buffer.from(suppliedToken);
   const expected = Buffer.from(token);
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }

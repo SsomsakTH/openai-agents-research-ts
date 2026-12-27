@@ -215,3 +215,20 @@ test("agent run rejects unsupported response formats", async () => {
     assert.equal(response.status, 400);
   });
 });
+
+test("bearer authentication scheme is case-insensitive", async () => {
+  const token = "a".repeat(40);
+  await withServer(async (baseUrl) => {
+    for (const scheme of ["Bearer", "bearer", "bEaReR"]) {
+      const response = await fetch(`${baseUrl}/v1/capabilities`, {
+        headers: { authorization: `${scheme} ${token}` }
+      });
+      assert.equal(response.status, 200);
+    }
+
+    const invalidScheme = await fetch(`${baseUrl}/v1/capabilities`, {
+      headers: { authorization: `Basic ${token}` }
+    });
+    assert.equal(invalidScheme.status, 401);
+  }, { ...baseConfig, apiToken: token });
+});
