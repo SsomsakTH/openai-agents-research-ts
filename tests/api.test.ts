@@ -233,3 +233,43 @@ test("bearer authentication scheme is case-insensitive", async () => {
     assert.equal(invalidScheme.status, 401);
   }, { ...baseConfig, apiToken: token });
 });
+
+test("agent run rejects request bodies above the configured byte limit", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(baseUrl + "/v1/agent/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "x".repeat(20_000) })
+    });
+    assert.equal(response.status, 413);
+    const body = await response.json() as { error: { code: string } };
+    assert.equal(body.error.code, "request_error");
+  });
+});
+
+test("agent run enforces the per-client request rate limit", async () => {
+  let calls = 0;
+  await withServer(async (baseUrl) => {
+    const send = () => fetch(baseUrl + "/v1/agent/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "Explain API rate limiting in distributed systems." })
+    });
+
+    for (let index = 0; index < 30; index += 1) {
+      const response = await send();
+      assert.equal(response.status, 200);
+    }
+
+    const limited = await send();
+    assert.equal(limited.status, 429);
+    assert.match(limited.headers.get("retry-after") ?? "", /^\d+$/);
+    const body = await limited.json() as { error: { code: string } };
+    assert.equal(body.error.code, "rate_limited");
+    assert.equal(calls, 30);
+  }, baseConfig, async () => {
+    calls += 1;
+    return "Mock response";
+  });
+});
+
