@@ -100,6 +100,7 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
 
       if (method === "GET" && url.pathname === "/v1/capabilities") {
         if (!isAuthorized(request, config.apiToken)) {
+          response.setHeader("www-authenticate", 'Bearer realm="openai-developer-platform"');
           sendJson(response, 401, { error: { code: "unauthorized", message: "A valid bearer token is required." }, requestId });
           return;
         }
@@ -120,6 +121,7 @@ export function createApiServer(config: AppConfig, dependencies: ApiDependencies
 
       if (method === "POST" && url.pathname === "/v1/agent/run") {
         if (!isAuthorized(request, config.apiToken)) {
+          response.setHeader("www-authenticate", 'Bearer realm="openai-developer-platform"');
           sendJson(response, 401, { error: { code: "unauthorized", message: "A valid bearer token is required." }, requestId });
           return;
         }
