@@ -23,6 +23,17 @@ test("redacts API-key-shaped values", () => {
   assert.equal(output, "token [REDACTED_API_KEY]");
 });
 
+test("redacts GitHub classic and fine-grained access tokens", () => {
+  assert.equal(
+    redactSecrets("ghp_abcdefghijklmnopqrstuvwxyz1234567890"),
+    "[REDACTED_GITHUB_TOKEN]"
+  );
+  assert.equal(
+    redactSecrets("github_pat_abcdefghijklmnopqrstuvwxyz1234567890"),
+    "[REDACTED_GITHUB_TOKEN]"
+  );
+});
+
 test("redacts API keys in environment-style and JSON-style diagnostics", () => {
   assert.equal(
     redactSecrets("OPENAI_API_KEY=top-secret-value"),
@@ -31,6 +42,17 @@ test("redacts API keys in environment-style and JSON-style diagnostics", () => {
   assert.equal(
     redactSecrets('{"OPENAI_API_KEY":"top-secret-value"}'),
     '{"OPENAI_API_KEY":"[REDACTED]"}'
+  );
+});
+
+test("redacts generic credential assignments without removing their variable names", () => {
+  assert.equal(
+    redactSecrets("DATABASE_PASSWORD='super-secret-value'"),
+    "DATABASE_PASSWORD='[REDACTED]'"
+  );
+  assert.equal(
+    redactSecrets('SERVICE_ACCESS_TOKEN: "sensitive-token"'),
+    'SERVICE_ACCESS_TOKEN: "[REDACTED]"'
   );
 });
 
