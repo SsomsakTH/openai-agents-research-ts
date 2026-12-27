@@ -14,6 +14,8 @@ When `APP_API_TOKEN` is configured, `GET /v1/capabilities` and `POST /v1/agent/r
 Authorization: Bearer <APP_API_TOKEN>
 ```
 
+The HTTP authentication scheme name is case-insensitive. Unauthorized responses include `WWW-Authenticate: Bearer realm="openai-developer-platform"`.
+
 The token must contain at least 32 characters. Generate it locally with a cryptographically secure random generator. Do not reuse the OpenAI API key as the application token.
 
 For local development without `APP_API_TOKEN`, protected routes are intentionally unauthenticated. Keep the server on loopback; do not expose this mode to a LAN or public network. Production mode and non-loopback binding require the application token.

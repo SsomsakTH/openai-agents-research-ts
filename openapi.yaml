@@ -215,6 +215,11 @@ components:
       headers:
         x-request-id:
           $ref: "#/components/headers/RequestId"
+      www-authenticate:
+        description: Bearer authentication challenge returned with unauthorized responses.
+        schema:
+          type: string
+        example: 'Bearer realm="openai-developer-platform"'
       content:
         application/json:
           schema:
