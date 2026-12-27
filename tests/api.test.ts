@@ -61,6 +61,7 @@ test("protected endpoints require a bearer token", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/capabilities`);
     assert.equal(response.status, 401);
+    assert.equal(response.headers.get("www-authenticate"), 'Bearer realm="openai-developer-platform"');
   }, { ...baseConfig, apiToken: "a".repeat(40) });
 });
 
